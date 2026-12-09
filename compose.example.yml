@@ -1,0 +1,43 @@
+# Example: merge these two services into your existing compose file.
+# Put the shared secret into .env next to it:
+#   PUSH_PROXY_SECRET=<output of: openssl rand -hex 24>
+
+services:
+  vaultwarden:
+    image: vaultwarden/server:latest
+    environment:
+      - PUSH_ENABLED=true
+      - PUSH_INSTALLATION_ID=${PUSH_INSTALLATION_ID}
+      - PUSH_INSTALLATION_KEY=${PUSH_INSTALLATION_KEY}
+      # Point the relay at the proxy. The identity URI stays on Bitwarden.
+      - PUSH_RELAY_URI=https://push-proxy.example.com/${PUSH_PROXY_SECRET}
+      - PUSH_IDENTITY_URI=https://identity.bitwarden.eu # US: https://identity.bitwarden.com
+
+  push-proxy:
+    # Builds straight from GitHub, so nothing is placed next to your compose
+    # file and an existing Dockerfile there is not touched.
+    # Pin a commit you have reviewed: ...git#<commit>
+    build: https://github.com/wischi-chr/vaultwarden-push-proxy.git#main
+    # Alternative: clone the repo into a subfolder and build from there:
+    #   git clone https://github.com/wischi-chr/vaultwarden-push-proxy.git
+    # build: ./vaultwarden-push-proxy
+    restart: unless-stopped
+    init: true # the image has no shell or init; this makes `docker stop` instant
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    environment:
+      - PROXY_SECRET=${PUSH_PROXY_SECRET}
+      # The real relay: what PUSH_RELAY_URI was in Vaultwarden before.
+      - PUSH_RELAY_URI=https://api.bitwarden.eu # US (default): https://push.bitwarden.com
+    networks: [traefik]
+    labels:
+      - traefik.enable=true
+      - traefik.http.routers.push-proxy.rule=Host(`push-proxy.example.com`)
+      - traefik.http.routers.push-proxy.entrypoints=websecure
+      - traefik.http.routers.push-proxy.tls.certresolver=letsencrypt
+      - traefik.http.services.push-proxy.loadbalancer.server.port=8080
+
+networks:
+  traefik:
+    external: true
