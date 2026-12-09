@@ -16,8 +16,9 @@ services:
   push-proxy:
     # Builds straight from GitHub, so nothing is placed next to your compose
     # file and an existing Dockerfile there is not touched.
-    # Pin a commit you have reviewed: ...git#<commit>
-    build: https://github.com/wischi-chr/vaultwarden-push-proxy.git#main
+    # The build is pinned to a commit hash, so the code you get cannot change
+    # unless you change this line yourself.
+    build: https://github.com/wischi-chr/vaultwarden-push-proxy.git#57c320df2a07fbf5bb7b68892cc31fe72bc85547
     # Alternative: clone the repo into a subfolder and build from there:
     #   git clone https://github.com/wischi-chr/vaultwarden-push-proxy.git
     # build: ./vaultwarden-push-proxy

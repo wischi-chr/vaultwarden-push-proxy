@@ -27,8 +27,10 @@ the one push that causes the second notification.
 1. Create a secret: `openssl rand -hex 24`.
 2. Add the `push-proxy` service, see [`compose.example.yml`](compose.example.yml).
    It builds directly from this repository, so no files are added next to your
-   compose file. To build from a local copy, clone into a subfolder and use
-   `build: ./vaultwarden-push-proxy`.
+   compose file. The example pins the build to a full commit hash
+   (`57c320df2a07…`), so nobody can swap the code under you: you only get new
+   code when you change the hash yourself. To build from a local copy, clone
+   into a subfolder and use `build: ./vaultwarden-push-proxy`.
    Give the service a hostname with a valid certificate on your reverse proxy.
 3. In the proxy, set `PUSH_RELAY_URI` to the relay you used so far.
 4. In Vaultwarden, set `PUSH_RELAY_URI=https://<proxy-host>/<secret>`.
