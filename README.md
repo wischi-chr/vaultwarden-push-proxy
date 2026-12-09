@@ -28,7 +28,7 @@ the one push that causes the second notification.
 2. Add the `push-proxy` service, see [`compose.example.yml`](compose.example.yml).
    It builds directly from this repository, so no files are added next to your
    compose file. The example pins the build to a full commit hash
-   (`57c320df2a07…`), so nobody can swap the code under you: you only get new
+   (`c64bf1394331…`), so nobody can swap the code under you: you only get new
    code when you change the hash yourself. To build from a local copy, clone
    into a subfolder and use `build: ./vaultwarden-push-proxy`.
    Give the service a hostname with a valid certificate on your reverse proxy.
@@ -37,6 +37,9 @@ the one push that causes the second notification.
    Leave `PUSH_IDENTITY_URI` unchanged.
 5. `docker compose up -d --build`, then approve a login. The proxy log shows
    `/push/send -> dropped (AuthRequestResponse)`.
+
+Lines like `rejected: GET /` are internet scanners probing the public hostname.
+They get an empty 404 and are harmless.
 
 The proxy hostname must resolve to a public IP from inside the Vaultwarden
 container: Vaultwarden refuses requests to private addresses by default.
