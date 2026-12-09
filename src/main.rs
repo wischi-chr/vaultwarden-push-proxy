@@ -146,10 +146,28 @@ fn filter_send(body: Vec<u8>, mode: &Mode) -> Action {
     }
 }
 
+/// The request path in a form that is safe to log: no query string, no control
+/// characters, and neither the secret nor anything that looks like a mistyped
+/// one (a long first path segment).
+fn loggable_path(url: &str, secret: &str) -> String {
+    const MAX_LEN: usize = 80;
+    const LOOKS_LIKE_A_SECRET: usize = 16;
+
+    let (path, query) = url.split_once('?').map_or((url, ""), |(path, _)| (path, " (query omitted)"));
+    let path: String = path.chars().take(MAX_LEN).map(|c| if c.is_ascii_graphic() { c } else { '?' }).collect();
+    let path = path.strip_prefix('/').unwrap_or(&path);
+    let (first, rest) = path.split_once('/').map_or((path, String::new()), |(first, rest)| (first, format!("/{rest}")));
+    let first = match first.len() {
+        _ if first == secret => "<secret>".to_string(),
+        n if n >= LOOKS_LIKE_A_SECRET => format!("<{n} chars>"),
+        _ => first.to_string(),
+    };
+    format!("/{first}{}{query}", rest.replace(secret, "<secret>"))
+}
+
 fn handle(mut request: Request, config: &Config) {
     let Some(endpoint) = route(request.method(), request.url(), &config.secret) else {
-        // Never log the URL here: it may contain a mistyped secret.
-        println!("rejected");
+        println!("rejected: {} {}", request.method(), loggable_path(request.url(), &config.secret));
         let _ = request.respond(Response::empty(404));
         return;
     };
@@ -220,6 +238,21 @@ mod tests {
         assert_eq!(route(&Method::Post, "/push/send", SECRET), None);
         assert_eq!(route(&Method::Post, &format!("/{SECRET}/push/other"), SECRET), None);
         assert_eq!(route(&Method::Post, &format!("/{SECRET}/push/send/"), SECRET), None);
+    }
+
+    #[test]
+    fn logged_paths_never_contain_the_secret() {
+        assert_eq!(loggable_path("/", SECRET), "/");
+        assert_eq!(loggable_path("/robots.txt", SECRET), "/robots.txt");
+        assert_eq!(loggable_path("/?v=1", SECRET), "/ (query omitted)");
+        assert_eq!(loggable_path(&format!("/{SECRET}/push/other"), SECRET), "/<secret>/push/other");
+        assert_eq!(loggable_path(&format!("/{SECRET}"), SECRET), "/<secret>");
+        // A mistyped secret must not end up in the log either.
+        assert_eq!(loggable_path("/0123456789abcdefghijklmnoX/push/send", SECRET), "/<26 chars>/push/send");
+        assert_eq!(loggable_path("/0123456789abcdefghijklmnoX", SECRET), "/<26 chars>");
+        assert_eq!(loggable_path("/a\nb/\u{1b}[31m", SECRET), "/a?b/?[31m");
+        assert_eq!(loggable_path(&format!("/{}", "a/".repeat(100)), SECRET).len(), 80);
+        assert_eq!(loggable_path(&format!("/x/{SECRET}/y"), SECRET), "/x/<secret>/y");
     }
 
     #[test]
